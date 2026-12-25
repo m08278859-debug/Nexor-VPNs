@@ -4,7 +4,13 @@
 
 The Android app embeds the official WireGuard tunnel library and uses its GoBackend to create and control a system VPN tunnel through Android's VpnService. The app requests Android VPN consent before trying to connect.
 
-The UI only displays Connected after it observes a fresh WireGuard peer handshake. The interface being created by Android alone is not treated as proof of a working remote connection.
+The UI only displays Connected after it observes received traffic over the tunnel. The interface being created by Android alone is not treated as proof of a working remote connection.
+
+## Proton VPN provider flow
+
+The in-app Proton VPN card opens Proton's official configuration portal in the system browser. The user generates and downloads their own WireGuard .conf file, then chooses it in Nexor's file picker. Nexor does not collect Proton passwords, retain browser sessions or call undocumented Proton account endpoints.
+
+This is a guided compatibility flow, not a Proton partnership or direct API integration. See Proton's published [WireGuard configuration instructions](https://protonvpn.com/support/wireguard-configurations).
 
 ## Configuration checks
 
@@ -26,9 +32,9 @@ These checks are structural safeguards, not a security certification.
 
 ## Server and source trust
 
-A public GitHub URL does not prove that the publisher owns the VPN endpoint or has permission to share it. Publicly exposed WireGuard .conf files may contain client private keys. The app requires the user to confirm a newly imported profile before connecting and does not automatically select a profile merely because it parses.
+A public GitHub URL does not prove that the publisher owns the VPN endpoint or has permission to share it. Publicly exposed WireGuard .conf files may contain the private key of the generated client configuration. Only import sources whose publisher has explicitly authorized this use and whose server operator permits it.
 
-A WireGuard handshake confirms that a peer responded. It does not prove that its operator is trustworthy. The operator can observe connection metadata and control traffic after it leaves the tunnel. Do not use unknown public VPN operators for sensitive accounts or data.
+A successful WireGuard tunnel test does not prove that its operator is trustworthy. The operator can observe connection metadata and control traffic after it leaves the tunnel. Do not use unknown public VPN operators for sensitive accounts or data.
 
 ## Automatic selection
 
