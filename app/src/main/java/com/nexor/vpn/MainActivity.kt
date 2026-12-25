@@ -1,6 +1,7 @@
 package com.nexor.vpn
 
 import android.content.Context
+import android.content.Intent
 import android.net.VpnService
 import android.net.Uri
 import android.os.Bundle
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var controller: WireGuardController
     private var pendingVpnProfileId: String? = null
+    private var pendingImportSource: String = "Локальный файл"
 
     private val vpnConsent = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -120,9 +122,9 @@ class MainActivity : ComponentActivity() {
                     activeProfileId = activeProfileId.value,
                     trustPromptProfile = profiles.find { it.id == trustPromptId.value },
                     busy = busy.value,
-                    onImportFile = {
-                        configPicker.launch(arrayOf("text/plain", "application/octet-stream", "application/x-wireguard"))
-                    },
+                    onImportFile = { launchImportPicker("Локальный файл") },
+                    onImportProtonConfig = { launchImportPicker("Proton VPN") },
+                    onOpenProtonGenerator = ::openProtonConfigGenerator,
                     onConnectProfile = ::requestConnection,
                     onApproveAndConnect = ::approveAndConnect,
                     onCancelTrust = { trustPromptId.value = null },
@@ -224,8 +226,26 @@ class MainActivity : ComponentActivity() {
         requestConnection(best.id)
     }
 
+    private fun launchImportPicker(source: String) {
+        pendingImportSource = source
+        configPicker.launch(arrayOf("text/plain", "application/octet-stream", "application/x-wireguard"))
+    }
+
+    private fun openProtonConfigGenerator() {
+        val url = Uri.parse("https://account.protonvpn.com/downloads")
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+            .onSuccess {
+                connectionDetail.value = "Открыта официальная страница Proton. Создай WireGuard-конфигурацию и скачай .conf, затем вернись сюда и нажми «Импортировать Proton .conf»."
+            }
+            .onFailure {
+                connectionDetail.value = "Не удалось открыть официальный сайт Proton. Проверь подключение к интернету."
+            }
+    }
+
     private fun importLocalConfig(uri: Uri) {
         if (busy.value) return
+        val sourceLabel = pendingImportSource
+        pendingImportSource = "Локальный файл"
         busy.value = true
         connectionDetail.value = "Проверяем WireGuard-файл…"
         io.execute {
@@ -238,7 +258,7 @@ class MainActivity : ComponentActivity() {
                     ?.substringBeforeLast('.')
                     ?.take(48)
                     ?: "Импортированный WireGuard"
-                WireGuardConfigInspector.createProfile(fileName, "Локальный файл", raw)
+                WireGuardConfigInspector.createProfile(fileName, sourceLabel, raw)
             }
             runOnUiThread {
                 busy.value = false
@@ -366,6 +386,8 @@ private fun NexorVpnApp(
     trustPromptProfile: WireGuardProfile?,
     busy: Boolean,
     onImportFile: () -> Unit,
+    onImportProtonConfig: () -> Unit,
+    onOpenProtonGenerator: () -> Unit,
     onConnectProfile: (String) -> Unit,
     onApproveAndConnect: (String) -> Unit,
     onCancelTrust: () -> Unit,
@@ -433,6 +455,8 @@ private fun NexorVpnApp(
                 selectedMode = selectedMode,
                 onModeSelected = { selectedMode = it },
                 onImportFile = onImportFile,
+                onImportProtonConfig = onImportProtonConfig,
+                onOpenProtonGenerator = onOpenProtonGenerator,
                 onConnectProfile = onConnectProfile,
                 onAutoConnect = { onAutoConnect(selectedMode) },
                 onDisconnect = onDisconnect,
@@ -479,6 +503,8 @@ private fun HomeScreen(
     selectedMode: ModeProfile,
     onModeSelected: (ModeProfile) -> Unit,
     onImportFile: () -> Unit,
+    onImportProtonConfig: () -> Unit,
+    onOpenProtonGenerator: () -> Unit,
     onConnectProfile: (String) -> Unit,
     onAutoConnect: () -> Unit,
     onDisconnect: () -> Unit,
@@ -508,6 +534,35 @@ private fun HomeScreen(
                 Button(onClick = onImportFile, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text("ИМПОРТИРОВАТЬ WIREGUARD .CONF")
                 }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF151925))
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Провайдер: Proton VPN", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Nexor использует официальный способ Proton: конфигурация WireGuard создаётся в твоём аккаунте Proton и затем импортируется сюда. Пароль и данные входа Nexor не запрашивает и не хранит.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = onOpenProtonGenerator, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text("ОТКРЫТЬ ГЕНЕРАТОР PROTON")
+                }
+                Button(onClick = onImportProtonConfig, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text("ИМПОРТИРОВАТЬ PROTON .CONF")
+                }
+                Text(
+                    "После импорта подключись один раз и дождись проверки. Затем автоподбор Nexor сможет выбирать этот сервер по измерениям. Бесплатный тариф и список доступных серверов определяются самим Proton.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "По условиям Proton сервис доступен с 13 лет; несовершеннолетним требуется согласие родителя или опекуна.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
