@@ -1,18 +1,48 @@
-# Security model
+# Nexor VPN security model
 
-Nexor VPN uses a fail-closed policy for automatic selection.
+## Tunnel implementation
 
-- Only candidates graded `PASS` may be automatically selected.
-- `REVIEW` candidates are excluded from automatic selection.
-- `BLOCK` candidates are rejected.
-- HTTPS is required for configuration sources.
-- Cleartext application traffic is disabled in the Android manifest.
-- Configuration URLs are stored locally in app preferences. Do not commit VPN credentials or private keys.
+The Android app embeds the official WireGuard tunnel library and uses its GoBackend to create and control a system VPN tunnel through Android's VpnService. The app requests Android VPN consent before trying to connect.
 
-## Important limits
+The UI only displays Connected after it observes a fresh WireGuard peer handshake. The interface being created by Android alone is not treated as proof of a working remote connection.
 
-A configuration audit is not a trust guarantee. A technically valid encrypted tunnel does not prove that the server operator is honest. The operator may observe connection metadata and may control traffic after it exits the tunnel.
+## Configuration checks
 
-The current project is an early client scaffold. It does not yet establish a VPN tunnel, perform a real endpoint handshake, measure live speed, verify signed source snapshots, or provide DNS leak protection / kill switch. Do not describe the current build as a functioning or production-secure VPN.
+Imported WireGuard profiles are rejected unless they:
+- parse as a WireGuard configuration;
+- contain exactly one peer and a configured endpoint;
+- contain at least one interface address and DNS server;
+- contain IPv4 and IPv6 default routes;
+- do not include per-app inclusion/exclusion rules unsupported by this first version.
 
-Before production use, integrate a maintained tunnel engine, verify its licensing and Android APIs, implement certificate / key handling, test IPv4 and IPv6 routing, DNS behavior, reconnect and failure handling, and conduct an independent security review.
+These checks are structural safeguards, not a security certification.
+
+## Secret storage
+
+- Imported configuration text, including its private key, is stored as AES-GCM ciphertext.
+- The AES key is generated in Android Keystore and is not stored in the repository or as a plaintext preference.
+- The app disables Android backup and cleartext traffic.
+- Never write configuration text or private keys to logs, analytics or crash reports.
+
+## Server and source trust
+
+A public GitHub URL does not prove that the publisher owns the VPN endpoint or has permission to share it. Publicly exposed WireGuard .conf files may contain client private keys. The app requires the user to confirm a newly imported profile before connecting and does not automatically select a profile merely because it parses.
+
+A WireGuard handshake confirms that a peer responded. It does not prove that its operator is trustworthy. The operator can observe connection metadata and control traffic after it leaves the tunnel. Do not use unknown public VPN operators for sensitive accounts or data.
+
+## Automatic selection
+
+Automatic selection is limited to profiles the user approved, successfully connected to before, tested for quality and measured within the last 30 days. It requires latency, jitter, packet-loss and throughput measurements. Unknown or unmeasured profiles are not selected in the background.
+
+The current quality check sends three small HTTPS requests to connectivitycheck.gstatic.com and downloads up to 1 MiB from speed.cloudflare.com. These measurements are approximate and are used for relative ranking only.
+
+## Not yet production-certified
+
+The project still requires device testing for:
+- DNS routing and leak behavior on real Android devices;
+- IPv4 and IPv6 behavior across Wi-Fi/mobile handoffs;
+- tunnel reconnect, process death, revocation and Android Always-on / lockdown;
+- battery use and Android vendor background restrictions;
+- dependency/licence review and independent security review.
+
+Do not advertise the current app as anonymous, fully secure, or production-ready.
