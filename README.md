@@ -25,7 +25,7 @@ Nexor VPN is an Android VPN client with a WireGuard tunnel backend, encrypted lo
 
 ## Proton VPN provider flow
 
-The "Proton VPN" card is a guided provider connection flow, not an official Proton partnership or a direct API integration. Proton's published instructions say to sign in to the Proton account portal, open Downloads → WireGuard configuration, create a config and download the resulting .conf file. Nexor opens the official portal and then imports that file through Android's file picker.
+The "Proton VPN" card is a guided provider connection flow, not an official Proton partnership or a direct API integration. Proton's published instructions say to sign in to the Proton account portal, open Downloads → WireGuard configuration, create a config and download the resulting .conf file. Nexor opens the official portal; when the user returns to Nexor, Android's file picker opens automatically. After importing, Nexor asks the user to confirm the source before requesting Android's VPN permission and attempting the tunnel.
 
 The user chooses the country/server available under their own Proton plan. Free-plan options are determined by Proton. Nexor never asks for Proton credentials. See Proton's [official WireGuard configuration guide](https://protonvpn.com/support/wireguard-configurations).
 
