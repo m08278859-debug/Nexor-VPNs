@@ -1,0 +1,13 @@
+# Gradle
+.gradle/
+build/
+**/build/
+# Android Studio
+.idea/
+*.iml
+local.properties
+# Signing and secrets
+*.jks
+*.keystore
+secrets.properties
+.env
