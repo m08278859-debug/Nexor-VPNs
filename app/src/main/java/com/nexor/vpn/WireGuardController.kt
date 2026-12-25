@@ -5,8 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
-import com.wireguard.config.Config
-import java.io.ByteArrayInputStream
 import java.util.concurrent.Executors
 
 class WireGuardController(
@@ -15,7 +13,9 @@ class WireGuardController(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    // Defer native library loading until the user starts a tunnel so unsupported devices fail gracefully.\n    private val backend: GoBackend by lazy { GoBackend(context.applicationContext) }
+
+    // Defer native library loading until the user starts a tunnel.
+    private val backend: GoBackend by lazy { GoBackend(context.applicationContext) }
 
     private val tunnel = object : Tunnel {
         override fun getName(): String = "NexorVPN"
@@ -29,15 +29,19 @@ class WireGuardController(
             var tunnelStarted = false
             try {
                 val config = WireGuardConfigInspector.parse(profile.configText)
-                val attemptStartedAt = System.currentTimeMillis() - 2000L
                 backend.setState(tunnel, Tunnel.State.UP, config)
                 tunnelStarted = true
 
+                // This sends only the quality probes documented in NetworkQualityProbe.
                 val metrics = runCatching { NetworkQualityProbe.measure() }
                     .getOrDefault(NodeMetrics())
 
-                if (!waitForRecentHandshake(attemptStartedAt, 12_000L)) {
-                    throw IllegalStateException("Сервер не подтвердил WireGuard-рукопожатие. Проверь источник или выбери другой профиль.")
+                // Confirm actual received data through the tunnel, not just Android's TUN setup.
+                val receivedTraffic = waitForReceivedTraffic(12_000L)
+                if (!receivedTraffic || metrics.latencyMs == null) {
+                    throw IllegalStateException(
+                        "Туннель создан, но не удалось подтвердить передачу данных через VPN. Сервер может быть недоступен."
+                    )
                 }
 
                 main.post { onFinished(Result.success(metrics)) }
@@ -62,15 +66,10 @@ class WireGuardController(
         }
     }
 
-    private fun waitForRecentHandshake(attemptStartedAt: Long, timeoutMs: Long): Boolean {
+    private fun waitForReceivedTraffic(timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            val statistics = backend.getStatistics(tunnel)
-            val freshHandshake = statistics.peers().any { peerKey ->
-                val peerStats = statistics.peer(peerKey)
-                peerStats != null && peerStats.latestHandshakeEpochMillis() >= attemptStartedAt
-            }
-            if (freshHandshake) return true
+            if (backend.getStatistics(tunnel).totalRx() > 0L) return true
             Thread.sleep(500L)
         }
         return false
