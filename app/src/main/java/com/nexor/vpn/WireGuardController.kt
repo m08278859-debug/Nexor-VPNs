@@ -15,7 +15,7 @@ class WireGuardController(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val backend = GoBackend(context.applicationContext)
+    // Defer native library loading until the user starts a tunnel so unsupported devices fail gracefully.\n    private val backend: GoBackend by lazy { GoBackend(context.applicationContext) }
 
     private val tunnel = object : Tunnel {
         override fun getName(): String = "NexorVPN"
