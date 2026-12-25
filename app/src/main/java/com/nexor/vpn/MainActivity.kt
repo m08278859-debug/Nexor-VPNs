@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var controller: WireGuardController
     private var pendingVpnProfileId: String? = null
     private var pendingImportSource: String = "Локальный файл"
+    private var launchProtonPickerOnResume = false
 
     private val vpnConsent = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -233,11 +234,15 @@ class MainActivity : ComponentActivity() {
 
     private fun openProtonConfigGenerator() {
         val url = Uri.parse("https://account.protonvpn.com/downloads")
+        pendingImportSource = "Proton VPN"
+        launchProtonPickerOnResume = true
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
             .onSuccess {
-                connectionDetail.value = "Открыта официальная страница Proton. Создай WireGuard-конфигурацию и скачай .conf, затем вернись сюда и нажми «Импортировать Proton .conf»."
+                connectionDetail.value = "Открыт официальный портал Proton. После скачивания WireGuard .conf вернись сюда — Nexor сам откроет выбор файла."
             }
             .onFailure {
+                launchProtonPickerOnResume = false
+                pendingImportSource = "Локальный файл"
                 connectionDetail.value = "Не удалось открыть официальный сайт Proton. Проверь подключение к интернету."
             }
     }
@@ -268,7 +273,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         profiles.add(profile)
                         persistProfiles()
-                        connectionDetail.value = "Профиль добавлен. Перед первым подключением нужно подтвердить доверие к его владельцу."
+                        trustPromptId.value = profile.id
+                        connectionDetail.value = "Профиль добавлен. Подтверди доверие к источнику, чтобы продолжить подключение."
                     }
                 }.onFailure {
                     connectionDetail.value = it.message ?: "Файл не прошёл проверку."
@@ -365,6 +371,14 @@ class MainActivity : ComponentActivity() {
             output.write(buffer, 0, count)
         }
         return output.toByteArray()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (launchProtonPickerOnResume && !isFinishing) {
+            launchProtonPickerOnResume = false
+            launchImportPicker("Proton VPN")
+        }
     }
 
     override fun onDestroy() {
@@ -544,17 +558,17 @@ private fun HomeScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Провайдер: Proton VPN", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    "Nexor использует официальный способ Proton: конфигурация WireGuard создаётся в твоём аккаунте Proton и затем импортируется сюда. Пароль и данные входа Nexor не запрашивает и не хранит.",
+                    "Nexor использует официальный способ Proton: конфигурация WireGuard создаётся в твоём аккаунте Proton. Nexor не запрашивает и не хранит пароль. После возврата из браузера выбор скачанного файла откроется автоматически.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(onClick = onOpenProtonGenerator, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("ОТКРЫТЬ ГЕНЕРАТОР PROTON")
+                    Text("НАСТРОИТЬ PROTON И ИМПОРТИРОВАТЬ")
                 }
                 Button(onClick = onImportProtonConfig, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("ИМПОРТИРОВАТЬ PROTON .CONF")
+                    Text("ВЫБРАТЬ PROTON .CONF ВРУЧНУЮ")
                 }
                 Text(
-                    "После импорта подключись один раз и дождись проверки. Затем автоподбор Nexor сможет выбирать этот сервер по измерениям. Бесплатный тариф и список доступных серверов определяются самим Proton.",
+                    "После выбора файла подтверди источник в Nexor и разрешение Android на VPN. Только затем приложение начнёт подключение. Бесплатный тариф и список доступных серверов определяются самим Proton.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
