@@ -20,4 +20,10 @@ class NodeSelectorTest {
     @Test fun passNodeCanBeSelected() {
         assertEquals("pass", NodeSelector.choose(listOf(node("pass", AuditGrade.PASS)), ModeProfile.UNIVERSAL)?.id)
     }
+    @Test fun nodeWithoutCompleteMeasurementsIsNotSelected() {
+        val incomplete = node("incomplete", AuditGrade.PASS).copy(
+            metrics = NodeMetrics(latencyMs = 30)
+        )
+        assertNull(NodeSelector.choose(listOf(incomplete), ModeProfile.UNIVERSAL))
+    }
 }
