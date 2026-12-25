@@ -95,7 +95,10 @@ private fun NexorVpnApp() {
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(screen == AppScreen.HOME, { screen = AppScreen.HOME }, icon = { Text("⌂") }, label = { Text("Главная") })
-                NavigationBarItem(screen == AppScreen.SOURCES, { screen = AppScreen.SOURCES }, icon = { Text("↗") }, label = { Text("Источники") })
+                // Source management is maintainer-only and is hidden from release builds.
+                if (BuildConfig.DEBUG) {
+                    NavigationBarItem(screen == AppScreen.SOURCES, { screen = AppScreen.SOURCES }, icon = { Text("↗") }, label = { Text("Источники") })
+                }
                 NavigationBarItem(screen == AppScreen.SECURITY, { screen = AppScreen.SECURITY }, icon = { Text("盾") }, label = { Text("Защита") })
             }
         }
