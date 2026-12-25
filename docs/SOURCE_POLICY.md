@@ -1,18 +1,18 @@
 # Configuration source policy
 
-The app reserves ten source slots. Source URLs are configured in a separate settings screen and are kept off the main server-selection screen.
+The app has ten maintainer-configured HTTPS source slots, separate from the main server catalogue. In this milestone, each direct source URL must point to one WireGuard .conf text file. One source file imports one profile.
 
-Allowed URL hosts in the first scaffold:
-- `github.com`
-- `raw.githubusercontent.com`
-- `gist.githubusercontent.com`
+Allowed source hosts:
+- github.com
+- raw.githubusercontent.com
+- gist.githubusercontent.com
 
-Only HTTPS URLs using the standard port are accepted by the local URL-shape validator.
+Redirects are followed manually and revalidated; only allowed HTTPS hosts are accepted. Downloads are limited to 64 KiB.
 
-## What URL validation does not prove
+## Important limitations
 
-A valid GitHub URL does not prove that the repository owner controls the VPN endpoint, that a configuration is safe or current, that the endpoint operator is trustworthy, that a configuration has not been replaced, or that use of the endpoint is authorized.
+A URL that passes validation is not proof of ownership, permission, integrity or endpoint security. Public repositories may expose the private key in a WireGuard client configuration. Only import sources whose publisher has explicitly authorized this use and whose server operator permits it.
 
-Do not automatically import arbitrary public proxy lists. Review repository ownership, license and usage terms, file history, configuration format, and endpoint provenance. Prefer endpoints whose operators explicitly authorize public use. Never embed private keys or credentials in this repository.
+Large subscription files with many different proxy URI formats are not parsed by this first WireGuard-only implementation. Do not label unsupported VLESS, VMess or Shadowsocks entries as tested or safe.
 
-Country names in the app must be based on a fresh, independent IP-geolocation lookup of the actual endpoint. If the country cannot be verified, show "Unknown". Do not infer a server country from a repository title or filename.
+Country labels must come from an independent IP-geolocation lookup of the actual endpoint. Until that lookup is implemented, show the country as unknown rather than guessing from a repository title or filename.
