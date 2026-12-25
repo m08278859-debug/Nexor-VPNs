@@ -268,6 +268,7 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        val existingProfiles = profiles.toList()
         busy.value = true
         connectionStatus.value = "Обновление источников"
         connectionDetail.value = "Загружаем только прямые HTTPS-файлы и проверяем их как WireGuard-конфигурации."
@@ -279,7 +280,7 @@ class MainActivity : ComponentActivity() {
                     val raw = RemoteConfigSource.download(url)
                     WireGuardConfigInspector.createProfile("Источник " + (index + 1), url, raw)
                 }.onSuccess { newProfile ->
-                    if (profiles.none { it.source == url || it.configText == newProfile.configText } &&
+                    if (existingProfiles.none { it.source == url || it.configText == newProfile.configText } &&
                         imported.none { it.source == url || it.configText == newProfile.configText }
                     ) imported += newProfile
                 }.onFailure { rejected++ }
