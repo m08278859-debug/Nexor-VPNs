@@ -7,7 +7,14 @@ object NodeSelector {
      */
     fun choose(nodes: List<ServerNode>, profile: ModeProfile): ServerNode? =
         nodes.asSequence()
-            .filter { it.available && it.auditGrade == AuditGrade.PASS }
+            .filter {
+                it.available &&
+                    it.auditGrade == AuditGrade.PASS &&
+                    it.metrics.latencyMs != null &&
+                    it.metrics.jitterMs != null &&
+                    it.metrics.packetLossPercent != null &&
+                    it.metrics.throughputMbps != null
+            }
             .maxByOrNull { score(it.metrics, profile) }
 
     fun score(metrics: NodeMetrics, profile: ModeProfile): Double {
